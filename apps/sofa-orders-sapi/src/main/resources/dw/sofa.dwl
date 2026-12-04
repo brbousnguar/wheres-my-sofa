@@ -91,3 +91,84 @@ fun summaryOut(o, rebookings) = {
   items: o.lines map ((l) -> "$(l.quantity default 1) x $(l.product)"),
   deliveryStatus: o.delivery.status
 }
+
+// ---------------------------------------------------------------------------------------------
+// Back office: the whole order book, for the shop's own agents. Reached only with the back-office
+// key, never with the customer-facing one.
+
+var book = readUrl("classpath://data/orderbook.json", "application/json")
+
+var allOrders = data.orders ++ book.orders
+
+fun isOpen(o) = not (["DELIVERED", "CANCELLED"] contains o.status)
+
+fun bookOrder(id) = (allOrders filter ((o) -> o.orderId == upper(trim(id default ""))))[0]
+
+fun supplierLine(po) = do {
+  var wanted = upper(trim(po default ""))
+  ---
+  flatten(allOrders map ((o) -> (o.lines filter ((l) -> l.production.supplierOrder == wanted)) map ((l) -> { order: o, line: l })))[0]
+}
+
+fun boListOut(o) = {
+  orderId: o.orderId,
+  orderedOn: day(o.orderedOn),
+  store: o.store,
+  advisor: o.advisor,
+  status: o.status,
+  promisedDeliveryOn: day(o.promisedDeliveryOn)
+}
+
+fun boOrderOut(o, rebookings) = {
+  orderId: o.orderId,
+  orderedOn: day(o.orderedOn),
+  store: o.store,
+  advisor: o.advisor,
+  status: o.status,
+  promisedDeliveryOn: day(o.promisedDeliveryOn),
+  customer: o.customer,
+  lines: o.lines map ((l) -> {
+    lineId: l.lineId,
+    product: l.product,
+    options: l.options,
+    quantity: l.quantity default 1,
+    madeToOrder: l.madeToOrder,
+    status: l.status,
+    (supplierOrder: l.production.supplierOrder) if (l.production != null),
+    (deliveredOn: day(l.deliveredOn)) if (l.deliveredOn != null)
+  }),
+  delivery: deliveryOut(o, rebookings)
+}
+
+fun supplierOut(o, l) = {
+  supplierOrder: l.production.supplierOrder,
+  orderId: o.orderId,
+  lineId: l.lineId,
+  product: l.product,
+  options: l.options,
+  workshop: l.production.workshop,
+  stagesDone: l.production.stagesDone,
+  currentStage: l.production.currentStage,
+  stagesLeft: l.production.stagesLeft,
+  promisedReadyOn: day(l.production.promisedReadyOn),
+  estimatedReadyOn: day(l.production.estimatedReadyOn),
+  delayDays: l.production.estimatedReadyOn - l.production.promisedReadyOn,
+  (delayReason: l.production.delayReason) if (l.production.delayReason != null)
+}
+
+// Cases from the book (the CRM's history) and the ones the Care Desk opened since the app started.
+fun casesOf(o, openedSinceStart) =
+  ((o.cases default []) map ((c) -> {
+    caseId: c.caseId,
+    category: c.category,
+    status: c.status,
+    openedOn: day(c.openedOn),
+    summary: c.summary
+  }))
+  ++ ((openedSinceStart default []) filter ($.orderId == o.orderId) map ((c) -> {
+    caseId: c.caseId,
+    category: c.category,
+    status: c.status,
+    openedOn: (c.openedAt as String)[0 to 9],
+    summary: c.summary
+  }))

@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:mcp="http://www.mulesoft.org/schema/mule/mcp"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/mcp http://www.mulesoft.org/schema/mule/mcp/current/mule-mcp.xsd">
+
+  <!-- Five tools, each one call to the System API's back office. Each returns one record, the way the
+       systems behind it do: the customer order (ERP), the supplier order (the workshop), the cases (CRM).
+       Joining them is the agent's job. -->
+
+  <flow name="tool-list-open-orders">
+    <mcp:tool-listener config-ref="mcp-server" name="list_open_orders">
+      <mcp:description>List the shop's open orders (not delivered or cancelled), sorted by order number, one page at a time. Each entry has the order number, order date, store, sales advisor, status and promisedDeliveryOn, the delivery date promised to the customer at the sale. The answer also gives total and pages: call again with the next page until you have them all.</mcp:description>
+      <mcp:parameters-schema><![CDATA[{
+        "type": "object",
+        "properties": {
+          "page": { "type": "integer", "minimum": 1, "description": "Page number, from 1. Default 1." },
+          "pageSize": { "type": "integer", "minimum": 1, "maximum": 100, "description": "Orders per page, up to 100. Default 50." },
+          "store": { "type": "string", "description": "Only this store's orders, like Lyon or Paris Rive Gauche. Leave it out for every store." }
+        },
+        "additionalProperties": false
+      }]]></mcp:parameters-schema>
+      <mcp:responses>
+        <mcp:text-tool-response-content text="#[payload]"/>
+      </mcp:responses>
+      <mcp:on-error-responses>
+        <mcp:text-tool-response-content text="#[error.description]"/>
+      </mcp:on-error-responses>
+    </mcp:tool-listener>
+    <http:request config-ref="orders-sapi" method="GET" path="/orders">
+      <http:query-params><![CDATA[#[{
+        page: payload.page default 1,
+        pageSize: payload.pageSize default 50,
+        (store: payload.store) if (!isEmpty(payload.store))
+      }]]]></http:query-params>
+      <http:response-validator>
+        <http:success-status-code-validator values="100..599"/>
+      </http:response-validator>
+    </http:request>
+    <flow-ref name="sapi-result"/>
+  </flow>
+
+  <flow name="tool-get-order-file">
+    <mcp:tool-listener config-ref="mcp-server" name="get_order_file">
+      <mcp:description>Get one customer order from the ERP: the customer (name, email, phone), store, sales advisor, promisedDeliveryOn (the date promised to the customer), every line with its status and, for a made-to-order piece, its supplierOrder number, and the delivery booking. Workshop progress is not here: read it with get_supplier_order.</mcp:description>
+      <mcp:parameters-schema><![CDATA[{
+        "type": "object",
+        "properties": {
+          "orderId": { "type": "string", "description": "Order number, like SO-31002." }
+        },
+        "required": ["orderId"],
+        "additionalProperties": false
+      }]]></mcp:parameters-schema>
+      <mcp:responses>
+        <mcp:text-tool-response-content text="#[payload]"/>
+      </mcp:responses>
+      <mcp:on-error-responses>
+        <mcp:text-tool-response-content text="#[error.description]"/>
+      </mcp:on-error-responses>
+    </mcp:tool-listener>
+    <http:request config-ref="orders-sapi" method="GET" path="/orders/{orderId}">
+      <http:uri-params><![CDATA[#[{ orderId: payload.orderId }]]]></http:uri-params>
+      <http:response-validator>
+        <http:success-status-code-validator values="100..599"/>
+      </http:response-validator>
+    </http:request>
+    <flow-ref name="sapi-result"/>
+  </flow>
+
+  <flow name="tool-get-supplier-order">
+    <mcp:tool-listener config-ref="mcp-server" name="get_supplier_order">
+      <mcp:description>Get a workshop's supplier order for one made-to-order piece: the workshop, stages done, current stage (DONE once the piece is in our warehouse), stages left, promisedReadyOn and estimatedReadyOn (when the piece leaves the workshop), delayDays and the delay reason.</mcp:description>
+      <mcp:parameters-schema><![CDATA[{
+        "type": "object",
+        "properties": {
+          "supplierOrder": { "type": "string", "description": "Supplier order number from an order line, like PO-81006." }
+        },
+        "required": ["supplierOrder"],
+        "additionalProperties": false
+      }]]></mcp:parameters-schema>
+      <mcp:responses>
+        <mcp:text-tool-response-content text="#[payload]"/>
+      </mcp:responses>
+      <mcp:on-error-responses>
+        <mcp:text-tool-response-content text="#[error.description]"/>
+      </mcp:on-error-responses>
+    </mcp:tool-listener>
+    <http:request config-ref="orders-sapi" method="GET" path="/supplier-orders/{supplierOrder}">
+      <http:uri-params><![CDATA[#[{ supplierOrder: payload.supplierOrder }]]]></http:uri-params>
+      <http:response-validator>
+        <http:success-status-code-validator values="100..599"/>
+      </http:response-validator>
+    </http:request>
+    <flow-ref name="sapi-result"/>
+  </flow>
+
+  <flow name="tool-find-cases">
+    <mcp:tool-listener config-ref="mcp-server" name="find_cases">
+      <mcp:description>List the customer-care cases of one order from the CRM: case number, category (DAMAGE, DELAY, DELIVERY, OTHER), status (OPEN or CLOSED), the day it was opened and a summary. An OPEN DELAY case means the customer already contacted us about the delay.</mcp:description>
+      <mcp:parameters-schema><![CDATA[{
+        "type": "object",
+        "properties": {
+          "orderId": { "type": "string", "description": "Order number, like SO-31002." }
+        },
+        "required": ["orderId"],
+        "additionalProperties": false
+      }]]></mcp:parameters-schema>
+      <mcp:responses>
+        <mcp:text-tool-response-content text="#[payload]"/>
+      </mcp:responses>
+      <mcp:on-error-responses>
+        <mcp:text-tool-response-content text="#[error.description]"/>
+      </mcp:on-error-responses>
+    </mcp:tool-listener>
+    <http:request config-ref="orders-sapi" method="GET" path="/cases">
+      <http:query-params><![CDATA[#[{ orderId: payload.orderId }]]]></http:query-params>
+      <http:response-validator>
+        <http:success-status-code-validator values="100..599"/>
+      </http:response-validator>
+    </http:request>
+    <flow-ref name="sapi-result"/>
+  </flow>
+
+  <flow name="tool-create-call-task">
+    <mcp:tool-listener config-ref="mcp-server" name="create_call_task">
+      <mcp:description>Create a call task in the CRM for the sales advisor who made the sale: the advisor sees it in their list for the day, with the customer's phone number. One task per order: calling it again for the same order replaces the task.</mcp:description>
+      <mcp:parameters-schema><![CDATA[{
+        "type": "object",
+        "properties": {
+          "orderId": { "type": "string", "description": "Order number, like SO-31002." },
+          "priority": { "type": "string", "enum": ["HIGH", "NORMAL"], "description": "HIGH when the customer doesn't know yet or a booked delivery has to move; NORMAL for a follow-up." },
+          "reason": { "type": "string", "description": "For the advisor, one line: what is late, by how many days, and why." },
+          "message": { "type": "string", "description": "What the advisor says or sends to the customer: two or three warm, plain sentences with the new date." },
+          "createdBy": { "type": "string", "description": "Who creates the task, shown to the advisor. Optional." }
+        },
+        "required": ["orderId", "priority", "reason", "message"],
+        "additionalProperties": false
+      }]]></mcp:parameters-schema>
+      <mcp:responses>
+        <mcp:text-tool-response-content text="#[payload]"/>
+      </mcp:responses>
+      <mcp:on-error-responses>
+        <mcp:text-tool-response-content text="#[error.description]"/>
+      </mcp:on-error-responses>
+    </mcp:tool-listener>
+    <http:request config-ref="orders-sapi" method="POST" path="/call-tasks">
+      <http:body><![CDATA[#[output application/json --- payload]]]></http:body>
+      <http:response-validator>
+        <http:success-status-code-validator values="100..599"/>
+      </http:response-validator>
+    </http:request>
+    <flow-ref name="sapi-result"/>
+  </flow>
+
+</mule>

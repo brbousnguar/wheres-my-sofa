@@ -6,3 +6,7 @@ sapi:
 # Shared key the MCP server sends in x-api-key.
 api:
   key: "local-dev-key"
+
+# The back office's own key, sent by sofa-backoffice-mcp. The customer-facing key can't read the order book.
+backoffice:
+  key: "local-backoffice-key"

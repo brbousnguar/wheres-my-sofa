@@ -1,0 +1,195 @@
+{
+ "_comment": "Answer key for the morning check, generated with orderbook.json. Days are offsets from today.",
+ "openOrders": 147,
+ "lateOrders": [
+  {
+   "orderId": "SO-24817",
+   "store": "Nantes",
+   "advisor": "Manon Girard",
+   "daysLate": 14,
+   "newDeliveryOn": 35,
+   "alreadyKnows": false,
+   "moveDelivery": false
+  },
+  {
+   "orderId": "SO-31002",
+   "store": "Lyon",
+   "advisor": "Inès Garnier",
+   "daysLate": 21,
+   "newDeliveryOn": 49,
+   "alreadyKnows": true,
+   "moveDelivery": false
+  },
+  {
+   "orderId": "SO-31025",
+   "store": "Lille",
+   "advisor": "Sarah Dumont",
+   "daysLate": 18,
+   "newDeliveryOn": 35,
+   "alreadyKnows": true,
+   "moveDelivery": false
+  },
+  {
+   "orderId": "SO-31027",
+   "store": "Nantes",
+   "advisor": "Lucas Morel",
+   "daysLate": 6,
+   "newDeliveryOn": 43,
+   "alreadyKnows": false,
+   "moveDelivery": false
+  },
+  {
+   "orderId": "SO-31037",
+   "store": "Bordeaux",
+   "advisor": "Élodie Roux",
+   "daysLate": 6,
+   "newDeliveryOn": 33,
+   "alreadyKnows": false,
+   "moveDelivery": false
+  },
+  {
+   "orderId": "SO-31042",
+   "store": "Paris Rive Droite",
+   "advisor": "Nadia Haddad",
+   "daysLate": 11,
+   "newDeliveryOn": 70,
+   "alreadyKnows": false,
+   "moveDelivery": false
+  },
+  {
+   "orderId": "SO-31045",
+   "store": "Online",
+   "advisor": "Online care team",
+   "daysLate": 13,
+   "newDeliveryOn": 54,
+   "alreadyKnows": false,
+   "moveDelivery": false
+  },
+  {
+   "orderId": "SO-31064",
+   "store": "Nantes",
+   "advisor": "Manon Girard",
+   "daysLate": 18,
+   "newDeliveryOn": 44,
+   "alreadyKnows": true,
+   "moveDelivery": false
+  },
+  {
+   "orderId": "SO-31072",
+   "store": "Paris Rive Droite",
+   "advisor": "Nadia Haddad",
+   "daysLate": 21,
+   "newDeliveryOn": 50,
+   "alreadyKnows": false,
+   "moveDelivery": true
+  },
+  {
+   "orderId": "SO-31081",
+   "store": "Bordeaux",
+   "advisor": "Karim Benali",
+   "daysLate": 13,
+   "newDeliveryOn": 33,
+   "alreadyKnows": false,
+   "moveDelivery": false
+  },
+  {
+   "orderId": "SO-31087",
+   "store": "Paris Rive Gauche",
+   "advisor": "Hugo Lambert",
+   "daysLate": 15,
+   "newDeliveryOn": 65,
+   "alreadyKnows": false,
+   "moveDelivery": false
+  },
+  {
+   "orderId": "SO-31089",
+   "store": "Nantes",
+   "advisor": "Manon Girard",
+   "daysLate": 22,
+   "newDeliveryOn": 76,
+   "alreadyKnows": false,
+   "moveDelivery": false
+  },
+  {
+   "orderId": "SO-31090",
+   "store": "Marseille",
+   "advisor": "Yanis Ferhat",
+   "daysLate": 9,
+   "newDeliveryOn": 67,
+   "alreadyKnows": false,
+   "moveDelivery": false
+  },
+  {
+   "orderId": "SO-31092",
+   "store": "Lyon",
+   "advisor": "Paul Mercier",
+   "daysLate": 6,
+   "newDeliveryOn": 27,
+   "alreadyKnows": false,
+   "moveDelivery": true
+  },
+  {
+   "orderId": "SO-31099",
+   "store": "Paris Rive Gauche",
+   "advisor": "Claire Fontaine",
+   "daysLate": 6,
+   "newDeliveryOn": 66,
+   "alreadyKnows": false,
+   "moveDelivery": false
+  },
+  {
+   "orderId": "SO-31104",
+   "store": "Lille",
+   "advisor": "Sarah Dumont",
+   "daysLate": 23,
+   "newDeliveryOn": 56,
+   "alreadyKnows": false,
+   "moveDelivery": false
+  },
+  {
+   "orderId": "SO-31107",
+   "store": "Bordeaux",
+   "advisor": "Karim Benali",
+   "daysLate": 15,
+   "newDeliveryOn": 53,
+   "alreadyKnows": false,
+   "moveDelivery": false
+  },
+  {
+   "orderId": "SO-31115",
+   "store": "Online",
+   "advisor": "Online care team",
+   "daysLate": 17,
+   "newDeliveryOn": 82,
+   "alreadyKnows": false,
+   "moveDelivery": false
+  },
+  {
+   "orderId": "SO-31124",
+   "store": "Paris Rive Droite",
+   "advisor": "Thomas Leroy",
+   "daysLate": 16,
+   "newDeliveryOn": 68,
+   "alreadyKnows": true,
+   "moveDelivery": false
+  },
+  {
+   "orderId": "SO-31134",
+   "store": "Nantes",
+   "advisor": "Lucas Morel",
+   "daysLate": 23,
+   "newDeliveryOn": 89,
+   "alreadyKnows": false,
+   "moveDelivery": false
+  },
+  {
+   "orderId": "SO-31138",
+   "store": "Paris Rive Gauche",
+   "advisor": "Hugo Lambert",
+   "daysLate": 4,
+   "newDeliveryOn": 32,
+   "alreadyKnows": false,
+   "moveDelivery": true
+  }
+ ]
+}

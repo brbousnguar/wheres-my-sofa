@@ -16,8 +16,10 @@
     <http:listener-connection host="0.0.0.0" port="${sapi.port}"/>
   </http:listener-config>
 
-  <!-- Rebookings and care cases. In memory on purpose: a restart resets the demo. -->
+  <!-- Rebookings and care cases, and the back office's call tasks, one key per order. In memory on
+       purpose: a restart resets the demo. -->
   <os:object-store name="state-store" persistent="false"/>
+  <os:object-store name="task-store" persistent="false"/>
 
   <sub-flow name="require-api-key">
     <choice>

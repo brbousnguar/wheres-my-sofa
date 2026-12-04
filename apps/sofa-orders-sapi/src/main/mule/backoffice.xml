@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:os="http://www.mulesoft.org/schema/mule/os"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/os http://www.mulesoft.org/schema/mule/os/current/mule-os.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+
+  <!-- Back office: the shop's whole order book, the workshops' supplier orders, the CRM's cases and the
+       advisors' call tasks. Its own key, so the customer-facing MCP server can never read the book. -->
+
+  <sub-flow name="require-backoffice-key">
+    <choice>
+      <when expression="#[attributes.headers.'x-api-key' != p('backoffice.key')]">
+        <raise-error type="APP:UNAUTHORIZED" description="Missing or wrong x-api-key header."/>
+      </when>
+    </choice>
+  </sub-flow>
+
+  <flow name="bo-get-orders">
+    <http:listener config-ref="api-http" path="/api/backoffice/orders" allowedMethods="GET">
+      <http:response statusCode="#[vars.httpStatus default 200]"/>
+      <http:error-response statusCode="#[vars.httpStatus default 500]">
+        <http:body><![CDATA[#[payload]]]></http:body>
+      </http:error-response>
+    </http:listener>
+    <flow-ref name="require-backoffice-key"/>
+    <set-variable variableName="page" value="#[(attributes.queryParams.page default '1') as Number default 1]"/>
+    <set-variable variableName="pageSize" value="#[(attributes.queryParams.pageSize default '50') as Number default 50]"/>
+    <choice>
+      <when expression="#[vars.page &lt; 1 or vars.pageSize &lt; 1 or vars.pageSize &gt; 100]">
+        <raise-error type="APP:BAD_REQUEST" description="page starts at 1, and pageSize is between 1 and 100."/>
+      </when>
+    </choice>
+    <ee:transform>
+      <ee:message>
+        <ee:set-payload><![CDATA[%dw 2.0
+import * from dw::sofa
+import drop, take from dw::core::Arrays
+output application/json
+var store = attributes.queryParams.store
+var wanted = (allOrders filter isOpen($)
+  filter ((o) -> isEmpty(store) or lower(o.store) == lower(store)))
+  orderBy $.orderId
+var total = sizeOf(wanted)
+---
+{
+  total: total,
+  page: vars.page,
+  pageSize: vars.pageSize,
+  pages: ceil(total / vars.pageSize),
+  orders: (wanted drop ((vars.page - 1) * vars.pageSize)) take vars.pageSize map boListOut($)
+}]]></ee:set-payload>
+      </ee:message>
+    </ee:transform>
+    <error-handler ref="api-error-handler"/>
+  </flow>
+
+  <flow name="bo-get-order">
+    <http:listener config-ref="api-http" path="/api/backoffice/orders/{orderId}" allowedMethods="GET">
+      <http:response statusCode="#[vars.httpStatus default 200]"/>
+      <http:error-response statusCode="#[vars.httpStatus default 500]">
+        <http:body><![CDATA[#[payload]]]></http:body>
+      </http:error-response>
+    </http:listener>
+    <flow-ref name="require-backoffice-key"/>
+    <flow-ref name="bo-load-order"/>
+    <set-payload value="#[output application/json import * from dw::sofa --- boOrderOut(vars.order, vars.state.rebookings)]"/>
+    <error-handler ref="api-error-handler"/>
+  </flow>
+
+  <flow name="bo-get-supplier-order">
+    <http:listener config-ref="api-http" path="/api/backoffice/supplier-orders/{supplierOrder}" allowedMethods="GET">
+      <http:response statusCode="#[vars.httpStatus default 200]"/>
+      <http:error-response statusCode="#[vars.httpStatus default 500]">
+        <http:body><![CDATA[#[payload]]]></http:body>
+      </http:error-response>
+    </http:listener>
+    <flow-ref name="require-backoffice-key"/>
+    <set-variable variableName="found" value="#[output application/java import * from dw::sofa --- supplierLine(attributes.uriParams.supplierOrder)]"/>
+    <choice>
+      <when expression="#[vars.found == null]">
+        <raise-error type="APP:NOT_FOUND" description="No supplier order with that number."/>
+      </when>
+    </choice>
+    <set-payload value="#[output application/json import * from dw::sofa --- supplierOut(vars.found.order, vars.found.line)]"/>
+    <error-handler ref="api-error-handler"/>
+  </flow>
+
+  <flow name="bo-get-cases">
+    <http:listener config-ref="api-http" path="/api/backoffice/cases" allowedMethods="GET">
+      <http:response statusCode="#[vars.httpStatus default 200]"/>
+      <http:error-response statusCode="#[vars.httpStatus default 500]">
+        <http:body><![CDATA[#[payload]]]></http:body>
+      </http:error-response>
+    </http:listener>
+    <flow-ref name="require-backoffice-key"/>
+    <set-variable variableName="orderId" value="#[attributes.queryParams.orderId]"/>
+    <flow-ref name="bo-load-order"/>
+    <set-payload value="#[output application/json import * from dw::sofa --- { orderId: vars.order.orderId, cases: casesOf(vars.order, vars.state.cases) }]"/>
+    <error-handler ref="api-error-handler"/>
+  </flow>
+
+  <!-- One object store key per order, so the twenty tasks an agent creates at once never overwrite
+       each other, and no request has to wait for another. -->
+  <flow name="bo-post-call-task">
+    <http:listener config-ref="api-http" path="/api/backoffice/call-tasks" allowedMethods="POST">
+      <http:response statusCode="#[vars.httpStatus default 201]"/>
+      <http:error-response statusCode="#[vars.httpStatus default 500]">
+        <http:body><![CDATA[#[payload]]]></http:body>
+      </http:error-response>
+    </http:listener>
+    <flow-ref name="require-backoffice-key"/>
+    <set-variable variableName="request" value="#[payload]"/>
+    <set-variable variableName="orderId" value="#[output application/java --- payload.orderId as String default null]"/>
+    <flow-ref name="bo-load-order"/>
+    <choice>
+      <when expression="#[not (['HIGH', 'NORMAL'] contains upper(vars.request.priority default ''))]">
+        <raise-error type="APP:BAD_REQUEST" description="priority must be HIGH or NORMAL."/>
+      </when>
+      <when expression="#[isEmpty(trim(vars.request.reason default '')) or isEmpty(trim(vars.request.message default ''))]">
+        <raise-error type="APP:BAD_REQUEST" description="A reason and a message for the customer are required."/>
+      </when>
+    </choice>
+    <os:retrieve key="#[vars.order.orderId]" objectStore="task-store" target="existing">
+      <os:default-value><![CDATA[#[{}]]]></os:default-value>
+    </os:retrieve>
+    <set-variable variableName="task" value="#[%dw 2.0
+output application/java
+---
+{
+  taskId: 'TASK-' ++ (vars.order.orderId replace 'SO-' with ''),
+  orderId: vars.order.orderId,
+  store: vars.order.store,
+  advisor: vars.order.advisor,
+  customerName: vars.order.customer.name,
+  customerPhone: vars.order.customer.phone,
+  priority: upper(vars.request.priority),
+  reason: trim(vars.request.reason),
+  message: trim(vars.request.message),
+  createdBy: vars.request.createdBy default 'agent',
+  createdAt: now() as String {format: &quot;yyyy-MM-dd'T'HH:mm:ssXXX&quot;},
+  updated: not isEmpty(vars.existing)
+}]"/>
+    <os:store key="#[vars.order.orderId]" objectStore="task-store">
+      <os:value><![CDATA[#[output application/java --- vars.task]]]></os:value>
+    </os:store>
+    <set-payload value="#[output application/json --- vars.task]"/>
+    <error-handler ref="api-error-handler"/>
+  </flow>
+
+  <flow name="bo-get-call-tasks">
+    <http:listener config-ref="api-http" path="/api/backoffice/call-tasks" allowedMethods="GET">
+      <http:response statusCode="#[vars.httpStatus default 200]"/>
+      <http:error-response statusCode="#[vars.httpStatus default 500]">
+        <http:body><![CDATA[#[payload]]]></http:body>
+      </http:error-response>
+    </http:listener>
+    <flow-ref name="require-backoffice-key"/>
+    <os:retrieve-all objectStore="task-store" target="all"/>
+    <set-payload value="#[%dw 2.0
+output application/json
+var store = attributes.queryParams.store
+---
+{ tasks: valuesOf(vars.all default {}) filter ((t) -> isEmpty(store) or lower(t.store) == lower(store)) orderBy $.taskId }]"/>
+    <error-handler ref="api-error-handler"/>
+  </flow>
+
+  <!-- Clears the call tasks between two demo runs. Rebookings and care cases stay. -->
+  <flow name="bo-delete-call-tasks">
+    <http:listener config-ref="api-http" path="/api/backoffice/call-tasks" allowedMethods="DELETE">
+      <http:response statusCode="#[vars.httpStatus default 200]"/>
+      <http:error-response statusCode="#[vars.httpStatus default 500]">
+        <http:body><![CDATA[#[payload]]]></http:body>
+      </http:error-response>
+    </http:listener>
+    <flow-ref name="require-backoffice-key"/>
+    <os:retrieve-all-keys objectStore="task-store" target="keys"/>
+    <os:clear objectStore="task-store"/>
+    <set-payload value="#[output application/json --- { cleared: sizeOf(vars.keys default []) }]"/>
+    <error-handler ref="api-error-handler"/>
+  </flow>
+
+  <sub-flow name="bo-load-order">
+    <choice>
+      <when expression="#[isEmpty(vars.orderId default attributes.uriParams.orderId)]">
+        <raise-error type="APP:BAD_REQUEST" description="The order number is required."/>
+      </when>
+    </choice>
+    <set-variable variableName="order" value="#[output application/java import * from dw::sofa --- bookOrder(vars.orderId default attributes.uriParams.orderId)]"/>
+    <choice>
+      <when expression="#[vars.order == null]">
+        <raise-error type="APP:NOT_FOUND" description="No order with that number."/>
+      </when>
+    </choice>
+    <flow-ref name="load-state"/>
+  </sub-flow>
+
+</mule>

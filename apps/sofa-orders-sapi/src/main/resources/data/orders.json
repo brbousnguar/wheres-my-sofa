@@ -3,9 +3,11 @@
   "orders": [
     {
       "orderId": "SO-24817",
-      "customer": { "name": "Camille Martin", "email": "camille.martin@example.com" },
+      "customer": { "name": "Camille Martin", "email": "camille.martin@example.com", "phone": "+33 6 39 98 90 17" },
       "orderedOn": -49,
       "store": "Nantes",
+      "advisor": "Manon Girard",
+      "promisedDeliveryOn": 21,
       "status": "IN_PRODUCTION",
       "lines": [
         {
@@ -41,9 +43,11 @@
     },
     {
       "orderId": "SO-25012",
-      "customer": { "name": "Camille Martin", "email": "camille.martin@example.com" },
+      "customer": { "name": "Camille Martin", "email": "camille.martin@example.com", "phone": "+33 6 39 98 90 17" },
       "orderedOn": -6,
       "store": "Online",
+      "advisor": "Online care team",
+      "promisedDeliveryOn": 49,
       "status": "CONFIRMED",
       "lines": [
         {
@@ -70,9 +74,11 @@
     },
     {
       "orderId": "SO-24903",
-      "customer": { "name": "Julien Bernard", "email": "julien.bernard@example.com" },
+      "customer": { "name": "Julien Bernard", "email": "julien.bernard@example.com", "phone": "+33 6 39 98 90 03" },
       "orderedOn": -63,
       "store": "Paris Rive Gauche",
+      "advisor": "Claire Fontaine",
+      "promisedDeliveryOn": 7,
       "status": "READY_FOR_DELIVERY",
       "lines": [
         {
@@ -107,9 +113,11 @@
     },
     {
       "orderId": "SO-24770",
-      "customer": { "name": "Léa Dubois", "email": "lea.dubois@example.com" },
+      "customer": { "name": "Léa Dubois", "email": "lea.dubois@example.com", "phone": "+33 6 39 98 90 70" },
       "orderedOn": -71,
       "store": "Bordeaux",
+      "advisor": "Élodie Roux",
+      "promisedDeliveryOn": 3,
       "status": "OUT_FOR_DELIVERY",
       "lines": [
         {
@@ -141,9 +149,11 @@
     },
     {
       "orderId": "SO-24655",
-      "customer": { "name": "Sofia Rossi", "email": "sofia.rossi@example.com" },
+      "customer": { "name": "Sofia Rossi", "email": "sofia.rossi@example.com", "phone": "+33 6 39 98 90 55" },
       "orderedOn": -88,
       "store": "Lyon",
+      "advisor": "Paul Mercier",
+      "promisedDeliveryOn": -6,
       "status": "DELIVERED",
       "lines": [
         {
