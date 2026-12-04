@@ -1,0 +1,13 @@
+# Local defaults. scripts/deploy-apps.sh overrides them on CloudHub 2.0
+# (port 8081, the System API's public host over HTTPS, and both keys as secure properties).
+# sapi.key is the System API's back-office key, not the customer-facing one.
+mcp:
+  port: "8772"
+  # Clients send it in x-api-key when they open an MCP session.
+  key: "local-backoffice-mcp-key"
+
+sapi:
+  protocol: "HTTP"
+  host: "localhost"
+  port: "8720"
+  key: "local-backoffice-key"

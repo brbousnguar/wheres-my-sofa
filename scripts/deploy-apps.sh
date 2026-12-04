@@ -1,17 +1,23 @@
 #!/usr/bin/env bash
-# Deploys the two Mule apps to CloudHub 2.0: the System API first, then the MCP server
+# Deploys the three Mule apps to CloudHub 2.0: the System API first, then the two MCP servers
 # pointed at the System API's public URL.
 #
 # Needs: ANYPOINT_CLIENT_ID, ANYPOINT_CLIENT_SECRET, ANYPOINT_ORG_ID (a connected app with
-# Runtime Manager and Exchange Contributor permissions), SAPI_KEY and MCP_KEY (any random
-# strings, e.g. `openssl rand -hex 24`). Optional: ANYPOINT_ENV (Sandbox), TARGET (Cloudhub-US-East-2),
-# MULE_VERSION (4.12.5: MCP Connector 1.7.2 fails to start on 4.9.6), JAVA_HOME pointing at JDK 17.
+# Runtime Manager and Exchange Contributor permissions), and four keys, any random strings
+# (e.g. `openssl rand -hex 24`): SAPI_KEY and MCP_KEY for the customer side, BACKOFFICE_KEY
+# (the System API's back-office routes) and BACKOFFICE_MCP_KEY for the back office.
+# Optional: APPS (which apps, default "sofa-orders-sapi sofa-care-mcp sofa-backoffice-mcp"),
+# ANYPOINT_ENV (Sandbox), TARGET (Cloudhub-US-East-2), MULE_VERSION (4.13.2: CloudHub creates a
+# new app only on the newest runtime it offers, and answers "Runtime Version not supported for this
+# target" for an older one; MCP Connector 1.7.2 fails to start on 4.9.6), JAVA_HOME pointing at JDK 17.
 set -euo pipefail
 
 : "${ANYPOINT_CLIENT_ID:?}" "${ANYPOINT_CLIENT_SECRET:?}" "${ANYPOINT_ORG_ID:?}" "${SAPI_KEY:?}" "${MCP_KEY:?}"
+: "${BACKOFFICE_KEY:?}" "${BACKOFFICE_MCP_KEY:?}"
+APPS="${APPS:-sofa-orders-sapi sofa-care-mcp sofa-backoffice-mcp}"
 ENV_NAME="${ANYPOINT_ENV:-Sandbox}"
 TARGET="${TARGET:-Cloudhub-US-East-2}"
-MULE_VERSION="${MULE_VERSION:-4.12.5}"
+MULE_VERSION="${MULE_VERSION:-4.13.2}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MVN="${MVN:-mvn}"
 API=https://anypoint.mulesoft.com
@@ -73,14 +79,26 @@ deploy() { # app dir, extra -D flags...
   (cd "$ROOT/apps/$dir" && "$MVN" "${flags[@]}" deploy -DmuleDeploy "$@")
 }
 
-echo "Deploying sofa-orders-sapi to $TARGET ($ENV_NAME)..."
-deploy sofa-orders-sapi -Dapi.key="$SAPI_KEY"
+wanted() { [[ " $APPS " == *" $1 "* ]]; }
+
+if wanted sofa-orders-sapi; then
+  echo "Deploying sofa-orders-sapi to $TARGET ($ENV_NAME)..."
+  deploy sofa-orders-sapi -Dapi.key="$SAPI_KEY" -Dbackoffice.key="$BACKOFFICE_KEY"
+fi
 SAPI_URL="$(public_url sofa-orders-sapi)"
 echo "  System API: $SAPI_URL"
 
-echo "Deploying sofa-care-mcp..."
-deploy sofa-care-mcp -Dsapi.host="${SAPI_URL#https://}" -Dsapi.key="$SAPI_KEY" -Dmcp.key="$MCP_KEY"
-MCP_URL="$(public_url sofa-care-mcp)"
-echo "  MCP server: $MCP_URL/mcp"
-echo
-echo "Next: SOFA_CARE_MCP_URL=$MCP_URL scripts/deploy-network.sh"
+if wanted sofa-care-mcp; then
+  echo "Deploying sofa-care-mcp..."
+  deploy sofa-care-mcp -Dsapi.host="${SAPI_URL#https://}" -Dsapi.key="$SAPI_KEY" -Dmcp.key="$MCP_KEY"
+  MCP_URL="$(public_url sofa-care-mcp)"
+  echo "  Care MCP server: $MCP_URL/mcp"
+  echo "  Next, for the Care Desk: SOFA_CARE_MCP_URL=$MCP_URL scripts/deploy-network.sh"
+fi
+
+if wanted sofa-backoffice-mcp; then
+  # The back office's MCP server holds the System API's back-office key, not the customer one.
+  echo "Deploying sofa-backoffice-mcp..."
+  deploy sofa-backoffice-mcp -Dsapi.host="${SAPI_URL#https://}" -Dsapi.key="$BACKOFFICE_KEY" -Dmcp.key="$BACKOFFICE_MCP_KEY"
+  echo "  Back-office MCP server: $(public_url sofa-backoffice-mcp)/mcp"
+fi

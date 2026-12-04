@@ -7,10 +7,10 @@
        pass -Danypoint.orgId=<org id> when you deploy (scripts/deploy-apps.sh does). -->
   <groupId>${anypoint.orgId}</groupId>
   <artifactId>sofa-orders-sapi</artifactId>
-  <version>1.0.0</version>
+  <version>1.1.2</version>
   <packaging>mule-application</packaging>
   <name>sofa-orders-sapi</name>
-  <description>System API over a mock furniture ERP: made-to-order orders, workshop production, deliveries and care cases.</description>
+  <description>System API over a mock furniture ERP: made-to-order orders, workshop production, deliveries, care cases, and a back office over the whole order book.</description>
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -26,6 +26,7 @@
     <deploy.muleVersion>4.9.6</deploy.muleVersion>
     <deploy.appName>sofa-orders-sapi</deploy.appName>
     <api.key>local-dev-key</api.key>
+    <backoffice.key>local-backoffice-key</backoffice.key>
   </properties>
 
   <build>
@@ -55,6 +56,7 @@
             </properties>
             <secureProperties>
               <api.key>${api.key}</api.key>
+              <backoffice.key>${backoffice.key}</backoffice.key>
             </secureProperties>
             <deploymentSettings>
               <generateDefaultPublicUrl>true</generateDefaultPublicUrl>

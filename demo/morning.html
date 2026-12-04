@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The morning check · Where's my sofa?</title>
+<style>
+  :root {
+    --bg: #f1ede6;
+    --panel: #fbf9f5;
+    --ink: #23211d;
+    --muted: #6d675e;
+    --line: #e0d9ce;
+    --green: #2f4a3a;
+    --green-soft: #e4ebe5;
+    --clay: #a4532b;
+    --clay-soft: #f6e4d8;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--font); }
+
+  header { display: flex; align-items: center; gap: 24px; padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+  .brand h1 { margin: 0; font-size: 19px; letter-spacing: -0.01em; }
+  .brand p { margin: 1px 0 0; color: var(--muted); font-size: 13px; }
+  .path { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+  .path span { padding: 4px 9px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
+  .path i { font-style: normal; opacity: .6; }
+
+  .bar { display: flex; align-items: center; gap: 12px; padding: 14px 24px; flex-wrap: wrap; }
+  .bar .job { flex: 1; min-width: 260px; color: var(--muted); font-size: 14px; }
+  .bar .job b { color: var(--ink); }
+  button { font: inherit; font-weight: 600; padding: 9px 18px; border: 0; border-radius: 8px; background: var(--green); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.ghost { background: transparent; color: var(--green); border: 1px solid var(--line); }
+
+  main { display: grid; grid-template-columns: 1fr 1fr 0.9fr; gap: 16px; padding: 0 24px 24px; align-items: start; }
+  .lane, .crm { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+  .lane header, .crm header { background: none; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); gap: 10px; flex-wrap: nowrap; align-items: flex-start; }
+  .lane h2, .crm h2 { margin: 0; font-size: 16px; }
+  .lane header p, .crm header p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+  .state { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; padding-top: 3px; }
+  .state.run { color: var(--clay); }
+  .state.ok { color: var(--green); }
+
+  .nums { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+  .num { padding: 10px 14px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .num:nth-child(3n) { border-right: 0; }
+  .num:nth-last-child(-n+3) { border-bottom: 0; }
+  .num b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .num span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .num.alert b { color: var(--clay); }
+
+  .result { padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 13px; display: none; }
+  .result.show { display: block; }
+  .result .score { font-size: 15px; font-weight: 600; color: var(--green); }
+  .result .score.bad { color: var(--clay); }
+  .result p { margin: 6px 0 0; color: var(--muted); }
+
+  .log { max-height: 420px; overflow-y: auto; padding: 8px 0; font-size: 12.5px; }
+  .ev { padding: 4px 16px; display: flex; gap: 8px; align-items: baseline; }
+  .ev .t { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 38px; }
+  .ev.model .what { color: var(--green); font-weight: 600; white-space: nowrap; }
+  .ev.err .what { color: var(--clay); }
+  .ev details { flex: 1; min-width: 0; }
+  .ev summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+  .ev pre { margin: 6px 0 2px; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; font: 11.5px/1.45 var(--mono); white-space: pre-wrap; word-break: break-word; max-height: 300px; overflow-y: auto; }
+  .ev .tools { color: var(--muted); }
+  .empty { padding: 14px 16px; color: var(--muted); font-size: 13px; }
+
+  .crm .list { max-height: 640px; overflow-y: auto; }
+  .store { padding: 8px 16px 2px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .task { padding: 8px 16px 10px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .task:last-child { border-bottom: 0; }
+  .task .top { display: flex; gap: 8px; align-items: baseline; }
+  .task .top b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .task .top .who { color: var(--muted); }
+  .prio { margin-left: auto; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: var(--green-soft); color: var(--green); }
+  .prio.HIGH { background: var(--clay-soft); color: var(--clay); }
+  .task p { margin: 3px 0 0; color: var(--muted); }
+  .task .by { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .task.fresh { background: var(--clay-soft); transition: background 1.5s; }
+
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr 1fr; } .crm { grid-column: 1 / -1; } }
+  @media (max-width: 700px) {
+    header, .bar { padding: 10px 16px; }
+    .path { display: none; }
+    main { grid-template-columns: 1fr; padding: 0 12px 16px; }
+    .num b { font-size: 19px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>The morning check</h1>
+    <p>Back office · MCP Connector on CloudHub 2.0 · the same job, two ways</p>
+  </div>
+  <div class="path">
+    <span>Agent</span><i>→</i><span>sofa-backoffice-mcp</span><i>→</i><span>sofa-orders-sapi</span><i>→</i><span>ERP · workshops · CRM</span>
+  </div>
+</header>
+
+<div class="bar">
+  <div class="job" id="job">Which open orders will miss the delivery date promised to the customer, and who should each store call today?</div>
+  <button id="run">Run both</button>
+  <button class="ghost" id="reset" title="Delete every call task in the CRM">Clear call tasks</button>
+</div>
+
+<main>
+  <section class="lane" data-mode="tools">
+    <header>
+      <div><h2>Tool by tool</h2><p>The model calls every tool itself, and reads every answer.</p></div>
+      <span class="state">ready</span>
+    </header>
+    <div class="nums"></div>
+    <div class="result"></div>
+    <div class="log"><div class="empty">Nothing yet.</div></div>
+  </section>
+
+  <section class="lane" data-mode="code">
+    <header>
+      <div><h2>Code Mode</h2><p>The model writes a program; a sandbox runs the tools.</p></div>
+      <span class="state">ready</span>
+    </header>
+    <div class="nums"></div>
+    <div class="result"></div>
+    <div class="log"><div class="empty">Nothing yet.</div></div>
+  </section>
+
+  <section class="crm">
+    <header>
+      <div><h2>Call tasks in the CRM</h2><p>What the advisors see this morning, read from the System API</p></div>
+      <span class="state" id="taskCount"></span>
+    </header>
+    <div class="list" id="tasks"><div class="empty">No call task yet.</div></div>
+  </section>
+</main>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (n) => Number(n || 0).toLocaleString("en-US");
+const NUMS = [
+  ["modelCalls", "model calls"], ["toolCalls", "tool calls"], ["promptTokens", "tokens read"],
+  ["cost", "cost"], ["seconds", "seconds"], ["contactsSeen", "contacts the model saw"],
+];
+let config = {}, running = 0, known = new Set();
+
+function lane(mode) { return $(`.lane[data-mode="${mode}"]`); }
+
+function paint(mode, s = {}) {
+  $(".nums", lane(mode)).innerHTML = NUMS.map(([k, label]) => {
+    let v = s[k] ?? 0;
+    v = k === "cost" ? "$" + Number(v).toFixed(4) : k === "seconds" ? Number(v).toFixed(0) : fmt(v);
+    const alert = k === "contactsSeen" && s[k] > 0 ? " alert" : "";
+    return `<div class="num${alert}"><b>${v}</b><span>${label}</span></div>`;
+  }).join("");
+}
+
+function log(mode, html, cls = "", t = null) {
+  const box = $(".log", lane(mode));
+  $(".empty", box)?.remove();
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  box.insertAdjacentHTML("beforeend", `<div class="ev ${cls}"><span class="t">${t == null ? "" : Number(t).toFixed(0) + " s"}</span>${html}</div>`);
+  if (atBottom) box.scrollTop = box.scrollHeight;
+}
+
+// Tool calls come by the hundred: fold them into one line per model turn.
+const pending = { tools: {}, code: {} };
+function flushTools(mode, t) {
+  const p = pending[mode];
+  const names = Object.entries(p);
+  if (!names.length) return;
+  log(mode, `<span class="what tools">${names.map(([n, c]) => `${c} × ${esc(n)}`).join(" · ")}</span>`, "", t);
+  pending[mode] = {};
+}
+
+function onEvent(mode, e) {
+  const s = e.stats || {};
+  if (e.stats) paint(mode, s);
+  if (e.type === "start") log(mode, `<span class="what">Started with ${esc(e.model)}</span>`, "", 0);
+  if (e.type === "tool") {
+    pending[mode][e.name] = (pending[mode][e.name] || 0) + 1;
+    if (!e.ok) log(mode, `<span class="what">${esc(e.name)} failed: ${esc(e.error)}</span>`, "err", s.seconds);
+    if (e.name === "create_call_task" && e.ok) refreshTasks();
+  }
+  if (e.type === "model") {
+    flushTools(mode, s.seconds);
+    log(mode, `<span class="what">Model call ${e.n}</span><span class="tools">${fmt(e.promptTokens)} tokens in, ${fmt(e.completionTokens)} out, ${e.seconds} s</span>`, "model", s.seconds);
+  }
+  if (e.type === "script") {
+    log(mode, `<details><summary>Program ${e.n}, ${e.code.split("\n").length} lines</summary><pre>${esc(e.code)}</pre></details>`, "", s.seconds);
+  }
+  if (e.type === "script-done") {
+    flushTools(mode, s.seconds);
+    log(mode, `<details><summary>${e.ok ? "It printed" : "It failed"} after ${e.seconds} s</summary><pre>${esc(e.output)}</pre></details>`, e.ok ? "" : "err", s.seconds);
+  }
+  if (e.type === "done") finish(mode, e);
+}
+
+function finish(mode, e) {
+  flushTools(mode, e.stats?.seconds);
+  const st = $(".state", lane(mode));
+  const box = $(".result", lane(mode));
+  box.classList.add("show");
+  if (e.error) {
+    st.textContent = "stopped"; st.className = "state";
+    box.innerHTML = `<div class="score bad">${esc(e.error)}</div>`;
+  } else if (e.score) {
+    const sc = e.score, late = e.result.lateOrders || [];
+    const exact = sc.found === sc.expected && !sc.extra.length && !sc.wrongFields.length;
+    st.textContent = "done"; st.className = "state ok";
+    const knows = late.filter((o) => o.alreadyKnows).length, move = late.filter((o) => o.moveDelivery).length;
+    box.innerHTML = `<div class="score${exact ? "" : " bad"}">${sc.found} of ${sc.expected} late orders found${exact ? ", every flag right" : ""}</div>
+      ${sc.missed.length ? `<p>Missed: ${esc(sc.missed.join(", "))}</p>` : ""}
+      ${sc.extra.length ? `<p>Not late, reported anyway: ${esc(sc.extra.join(", "))}</p>` : ""}
+      ${sc.wrongFields.length ? `<p>Wrong flags: ${esc(sc.wrongFields.map((w) => w.orderId + " " + w.fields.join("/")).join(", "))}</p>` : ""}
+      <p>${late.length} late · ${late.length - knows} customers don't know yet · ${move} deliveries to move · ${sc.tasksForLateOrders} call tasks</p>
+      <p>${esc(e.result.summary)}</p>`;
+  } else if (e.result) {
+    st.textContent = "done"; st.className = "state ok";
+    box.innerHTML = `<p style="color:var(--ink)">${esc(e.result.answer || JSON.stringify(e.result))}</p>`;
+  }
+  running -= 1;
+  if (!running) { $("#run").disabled = false; $("#reset").disabled = false; }
+  refreshTasks();
+}
+
+async function start(mode) {
+  const L = lane(mode);
+  $(".log", L).innerHTML = "";
+  $(".result", L).className = "result";
+  const st = $(".state", L); st.textContent = "running…"; st.className = "state run";
+  paint(mode);
+  pending[mode] = {};
+  try {
+    const resp = await fetch("/api/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode }) });
+    const reader = resp.body.getReader(), dec = new TextDecoder();
+    let buf = "", done = false;
+    while (true) {
+      const { value, done: end } = await reader.read();
+      if (end) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i); buf = buf.slice(i + 1);
+        if (!line.trim()) continue;
+        const e = JSON.parse(line);
+        if (e.type === "done") done = true;
+        onEvent(mode, e);
+      }
+    }
+    if (!done) finish(mode, { error: "The run stopped before it finished." });
+  } catch (err) {
+    finish(mode, { error: String(err) });
+  }
+}
+
+let refreshing = null;
+async function refreshTasks() {
+  if (refreshing) return;
+  refreshing = setTimeout(() => (refreshing = null), 800);
+  const { tasks } = await (await fetch("/api/tasks")).json();
+  $("#taskCount").textContent = tasks.length ? `${tasks.length} task${tasks.length > 1 ? "s" : ""}` : "";
+  if (!tasks.length) { $("#tasks").innerHTML = `<div class="empty">No call task yet.</div>`; known = new Set(); return; }
+  const byStore = {};
+  for (const t of tasks) (byStore[t.store] ||= []).push(t);
+  $("#tasks").innerHTML = Object.keys(byStore).sort().map((store) =>
+    `<div class="store">${esc(store)}</div>` + byStore[store].map((t) => {
+      const key = t.orderId + t.createdAt;
+      const fresh = known.size && !known.has(key) ? " fresh" : "";
+      return `<div class="task${fresh}"><div class="top"><b>${esc(t.orderId)}</b><span class="who">${esc(t.advisor)} → ${esc(t.customerName)}</span><span class="prio ${esc(t.priority)}">${esc(t.priority)}</span></div>
+        <p>${esc(t.reason)}</p><div class="by">${esc(t.createdBy)}</div></div>`;
+    }).join("")).join("");
+  known = new Set(tasks.map((t) => t.orderId + t.createdAt));
+  setTimeout(() => document.querySelectorAll(".task.fresh").forEach((el) => el.classList.remove("fresh")), 50);
+}
+
+$("#run").onclick = () => {
+  $("#run").disabled = true; $("#reset").disabled = true;
+  running = 2;
+  start("tools"); start("code");
+};
+$("#reset").onclick = async () => {
+  await fetch("/api/reset", { method: "POST" });
+  refreshTasks();
+};
+
+(async () => {
+  paint("tools"); paint("code");
+  config = await (await fetch("/api/config")).json();
+  $("#job").innerHTML = `<b>${config.openOrders} open orders.</b> Which will miss the delivery date promised to the customer, and who should each store call today? Both runs use ${esc(config.model)} and the same five MCP tools.`;
+  refreshTasks();
+})();
+</script>
+</body>
+</html>
